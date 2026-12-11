@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>연구실 현황 (보기 전용)</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#eef2f8;
+       font:15px/1.5 system-ui,'Malgun Gothic',sans-serif;color:#1d2433}
+  .box{background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(20,40,90,.12);padding:28px 30px;width:min(380px,90vw)}
+  h1{font-size:19px;margin:0 0 4px} p.sub{margin:0 0 18px;color:#5b6577;font-size:13px}
+  input{width:100%;box-sizing:border-box;padding:10px 12px;font-size:15px;border:1px solid #c7cfdc;border-radius:8px}
+  button,a.btn{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:11px;border:0;border-radius:8px;
+       background:#2f5bd3;color:#fff;font:600 15px system-ui,'Malgun Gothic',sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+  a.btn small{display:block;font-weight:400;opacity:.85;font-size:12px}
+  button.ghost{background:none;color:#5b6577;font-weight:400;font-size:13px}
+  #err{color:#c62828;font-size:13px;min-height:18px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>연구실 현황</h1>
+  <p class="sub">기판 사용 현황 · MBE 셀·도가니 현황 (보기 전용 사본)</p>
+  <form id="login" hidden>
+    <input id="pw" type="password" placeholder="동료 비밀번호" autocomplete="current-password" autofocus>
+    <button type="submit" id="go">열기</button>
+    <div id="err" role="alert"></div>
+  </form>
+  <div id="menu" hidden>
+    <a class="btn" href="kiban/">기판 사용 현황<small id="t-kiban"></small></a>
+    <a class="btn" href="cell/">MBE 셀·도가니 현황<small id="t-cell"></small></a>
+    <button class="ghost" id="logout">이 기기에서 로그아웃</button>
+  </div>
+</div>
+<script>
+const DB = "lab-status-v1", STORE = "kv", te = new TextEncoder();
+const $ = id => document.getElementById(id);
+const next = new URLSearchParams(location.search).get("next") || "";
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function kv(op,k,v){const db=await idb();return new Promise((ok,no)=>{const t=db.transaction(STORE,op==="get"?"readonly":"readwrite"),s=t.objectStore(STORE);const r=op==="get"?s.get(k):op==="del"?s.delete(k):s.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function meta(key){
+  const r = await fetch("m.bin", {cache:"no-store"}); const b = await r.arrayBuffer();
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:b.slice(0,12), additionalData:te.encode("manifest")}, key, b.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt)).meta;
+}
+async function sw(){
+  if (!("serviceWorker" in navigator)) throw new Error("이 브라우저는 지원하지 않습니다");
+  await navigator.serviceWorker.register("sw.js", {scope:"./"});
+  const reg = await navigator.serviceWorker.ready;
+  reg.active && reg.active.postMessage("login");
+}
+async function show(key){
+  const m = await meta(key);
+  $("t-kiban").textContent = "마지막 갱신 " + m.kiban_updated;
+  $("t-cell").textContent = "마지막 갱신 " + m.cell_updated;
+  await sw();
+  if (next && /^(kiban|cell)\//.test(next)) { location.replace(next); return; }
+  $("login").hidden = true; $("menu").hidden = false;
+}
+$("login").addEventListener("submit", async e => {
+  e.preventDefault(); $("err").textContent = "확인 중…"; $("go").disabled = true;
+  try {
+    const s = await (await fetch("salt.json", {cache:"no-store"})).json();
+    const base = await crypto.subtle.importKey("raw", te.encode($("pw").value), "PBKDF2", false, ["deriveKey"]);
+    const salt = new Uint8Array(s.salt.match(/../g).map(h => parseInt(h, 16)));
+    const key = await crypto.subtle.deriveKey({name:"PBKDF2", hash:"SHA-256", salt, iterations:s.iterations},
+                                              base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+    try { await meta(key); } catch { $("err").textContent = "비밀번호가 다릅니다."; return; }
+    $("pw").value = "";
+    await kv("put", "key", key);
+    $("err").textContent = "";
+    await show(key);
+  } catch (err) { $("err").textContent = "열 수 없습니다: " + err.message; }
+  finally { $("go").disabled = false; }
+});
+$("logout").addEventListener("click", async () => {
+  await kv("del", "key");
+  const reg = await navigator.serviceWorker.getRegistration();
+  reg && reg.active && reg.active.postMessage("logout");
+  if (window.caches) await caches.delete("ls-enc-v1");
+  location.replace("./");
+});
+(async () => {
+  let key = null;
+  try { key = await kv("get", "key"); } catch {}
+  if (key) { try { await show(key); return; } catch { await kv("del", "key"); } }
+  $("login").hidden = false; $("pw").focus();
+})();
+</script>
+</body>
+</html>

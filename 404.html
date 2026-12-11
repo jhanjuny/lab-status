@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>연구실 현황</title>
+<script>
+  // 로그인 전(서비스 워커가 아직 없을 때) kiban/·cell/ 주소로 바로 들어오면 로그인 화면으로 보낸다.
+  const base = "/lab-status/";
+  const p = location.pathname;
+  const rel = p.startsWith(base) ? decodeURIComponent(p.slice(base.length)) : "";
+  location.replace(base + (rel ? "?next=" + encodeURIComponent(rel) : ""));
+</script>
