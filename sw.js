@@ -4,6 +4,7 @@
 const DB = "lab-status-v1", STORE = "kv";
 const PASS = new Set(["", "index.html", "sw.js", "404.html", "salt.json", "m.bin", "favicon.ico"]);
 const te = new TextEncoder();
+const LIVE = { "samples": "https://desktop-esc-03.tail301747.ts.net:10000/samples/" };  // 사본이 아니라 연구실 서버에서 바로 고치는 페이지
 let MAN = null, MAN_T = 0, KEY = null;
 
 function idb() {
@@ -79,5 +80,7 @@ self.addEventListener("fetch", e => {
   if (u.origin !== scope.origin || !u.pathname.startsWith(scope.pathname) || e.request.method !== "GET") return;
   const rel = decodeURIComponent(u.pathname.slice(scope.pathname.length));
   if (PASS.has(rel) || rel.startsWith("d/")) return;
+  const top = rel.split("/")[0].replace(/\.html$/, "");
+  if (LIVE[top]) { e.respondWith(Response.redirect(LIVE[top], 302)); return; }
   e.respondWith(handle(e.request, rel).catch(err => new Response("열기 실패: " + err.message, { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } })));
 });
