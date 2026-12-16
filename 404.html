@@ -8,5 +8,6 @@
   const p = location.pathname;
   const rel = p.startsWith(base) ? decodeURIComponent(p.slice(base.length)) : "";
   if (/^samples(\.html)?(\/|$)/.test(rel)) location.replace("https://desktop-esc-03.tail301747.ts.net:10000/samples/");  // 연구실 서버에서 바로 고치는 페이지
+  else if (/^reserve(\.html)?(\/|$)/.test(rel)) location.replace("https://desktop-esc-03.tail301747.ts.net:10000/reserve/");  // 장비 예약도 연구실 서버로
   else location.replace(base + (rel ? "?next=" + encodeURIComponent(rel) : ""));
 </script>

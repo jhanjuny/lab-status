@@ -4,7 +4,7 @@
 const DB = "lab-status-v1", STORE = "kv";
 const PASS = new Set(["", "index.html", "sw.js", "404.html", "salt.json", "m.bin", "favicon.ico"]);
 const te = new TextEncoder();
-const LIVE = { "samples": "https://desktop-esc-03.tail301747.ts.net:10000/samples/" };  // 사본이 아니라 연구실 서버에서 바로 고치는 페이지
+const LIVE = { "samples": "https://desktop-esc-03.tail301747.ts.net:10000/samples/", "reserve": "https://desktop-esc-03.tail301747.ts.net:10000/reserve/" };  // 사본이 아니라 연구실 서버에서 바로 고치는 페이지
 let MAN = null, MAN_T = 0, KEY = null;
 
 function idb() {
